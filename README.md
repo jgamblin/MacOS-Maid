@@ -178,6 +178,12 @@ homebrew:
   audit_casks: true
   check_untapped: true
 
+# Outdated global npm packages and Mac App Store apps
+packages:
+  npm: true
+  mas: true
+  upgrade: false # Runs npm update -g and mas upgrade when true
+
 # Docker cleanup
 docker:
   remove_dangling_images: true
@@ -243,12 +249,13 @@ tools:
 
 ## Modules
 
-MacOS-Maid includes 13 modules across development and security categories:
+MacOS-Maid includes 14 modules across development and security categories:
 
 | Module           | Category | Description                                       | Sudo? |
 | ---------------- | -------- | ------------------------------------------------- | ----- |
 | trash            | dev      | Empty user trash                                  | No    |
 | homebrew         | dev      | Update/upgrade/cleanup Homebrew packages          | No    |
+| packages         | dev      | Report outdated global npm and App Store apps     | No    |
 | docker           | dev      | Remove dangling images and unused volumes         | No    |
 | dev_caches       | dev      | Clean pip/npm/cargo/gradle/CocoaPods/Xcode caches | No    |
 | git              | dev      | Prune remotes and delete merged branches          | No    |

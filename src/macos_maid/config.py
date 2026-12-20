@@ -25,6 +25,12 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "audit_casks": True,
         "check_untapped": True,
     },
+    "packages": {
+        "enabled": True,
+        "npm": True,
+        "mas": True,
+        "upgrade": False,
+    },
     "docker": {
         "enabled": True,
         "remove_dangling_images": True,
@@ -117,6 +123,14 @@ class HomebrewConfig:
     cleanup: bool = True
     audit_casks: bool = True
     check_untapped: bool = True
+
+
+@dataclass
+class PackagesConfig:
+    enabled: bool = True
+    npm: bool = True
+    mas: bool = True
+    upgrade: bool = False
 
 
 @dataclass
@@ -252,6 +266,10 @@ class MaidConfig:
     @property
     def homebrew(self) -> HomebrewConfig:
         return self._build("homebrew", HomebrewConfig)
+
+    @property
+    def packages(self) -> PackagesConfig:
+        return self._build("packages", PackagesConfig)
 
     @property
     def docker(self) -> DockerConfig:

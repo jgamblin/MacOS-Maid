@@ -12,6 +12,7 @@ from macos_maid.modules.git import GitModule
 from macos_maid.modules.homebrew import HomebrewModule
 from macos_maid.modules.launch_audit import LaunchAuditModule
 from macos_maid.modules.network import NetworkModule
+from macos_maid.modules.packages import PackagesModule
 from macos_maid.modules.privacy import PrivacyModule
 from macos_maid.modules.system_cache import SystemCacheModule
 from macos_maid.modules.system_integrity import SystemIntegrityModule
@@ -48,6 +49,15 @@ def get_all_modules(config: MaidConfig | None = None) -> list[Module]:
                 update=cfg.homebrew.update,
                 upgrade=cfg.homebrew.upgrade,
                 cleanup=cfg.homebrew.cleanup,
+            )
+        )
+
+    if cfg.packages.enabled:
+        modules.append(
+            PackagesModule(
+                npm=cfg.packages.npm,
+                mas=cfg.packages.mas,
+                upgrade=cfg.packages.upgrade,
             )
         )
 
