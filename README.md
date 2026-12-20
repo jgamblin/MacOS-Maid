@@ -75,7 +75,7 @@ MacOS-Maid is not on PyPI or Homebrew yet. Install it straight from GitHub.
 pipx install git+https://github.com/jgamblin/MacOS-Maid
 ```
 
-To pin a release, add the tag: `git+https://github.com/jgamblin/MacOS-Maid@v1.0.0`.
+To pin a release, add the tag: `git+https://github.com/jgamblin/MacOS-Maid@v1.1.0`.
 
 ### pip
 
