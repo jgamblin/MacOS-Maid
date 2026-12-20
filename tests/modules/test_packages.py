@@ -95,6 +95,17 @@ def test_scan_reports_both_sources(module):
     assert result.requires_sudo is False
 
 
+def test_scan_uses_singular_for_one(module):
+    with (
+        patch.object(module, "_is_installed", return_value=True),
+        patch.object(module, "_get_npm_outdated_count", return_value=1),
+        patch.object(module, "_get_mas_outdated_count", return_value=1),
+    ):
+        result = module.scan()
+
+    assert result.items == ["npm: 1 outdated global package", "mas: 1 outdated App Store app"]
+
+
 def test_scan_skips_tools_not_installed(module):
     with (
         patch.object(module, "_is_installed", side_effect=lambda tool: tool == "npm"),

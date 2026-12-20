@@ -103,7 +103,7 @@ maid clean --modules homebrew
 
 ### packages
 
-**Category:** dev
+**Category:** dev  
 **Requires sudo:** No
 
 #### What it does

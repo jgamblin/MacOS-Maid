@@ -108,7 +108,10 @@ class PackagesModule(Module):
         for tool in self._sources():
             count = self._outdated_count(tool)
             if count > 0:
-                noun = "global packages" if tool == "npm" else "App Store apps"
+                if tool == "npm":
+                    noun = "global package" if count == 1 else "global packages"
+                else:
+                    noun = "App Store app" if count == 1 else "App Store apps"
                 items.append(f"{tool}: {count} outdated {noun}")
 
         return ScanResult(items=items, bytes_reclaimable=0, requires_sudo=False)
