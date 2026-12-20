@@ -1,12 +1,13 @@
 # MacOS Maid Modules
 
-This document provides detailed information about each of the 13 modules in MacOS Maid.
+This document provides detailed information about each of the 14 modules in MacOS Maid.
 
 ## Table of Contents
 
 - [Dev Modules](#dev-modules)
   - [trash](#trash)
   - [homebrew](#homebrew)
+  - [packages](#packages)
   - [docker](#docker)
   - [dev_caches](#dev_caches)
   - [git](#git)
@@ -97,6 +98,55 @@ maid clean --modules homebrew
 - Only runs if `brew` command is found in PATH
 - Returns empty results if Homebrew is not installed
 - Does not prompt for confirmation before upgrading packages
+
+---
+
+### packages
+
+**Category:** dev  
+**Requires sudo:** No
+
+#### What it does
+
+Reports outdated global npm packages, Mac App Store apps, gems and uv tools, and upgrades them when `upgrade` is on. Uses each tool's own command, so there is no extra dependency. Each source runs only if its tool is on PATH.
+
+#### System commands
+
+- `npm outdated -g --json` - List outdated global npm packages
+- `mas outdated` - List outdated Mac App Store apps
+- `gem outdated` - List outdated gems
+- `uv tool list --outdated` - List outdated uv tools
+- `npm update -g` - Upgrade global npm packages (only with `upgrade: true`)
+- `mas upgrade` - Upgrade Mac App Store apps (only with `upgrade: true`)
+- `gem update` - Upgrade gems (only with `upgrade: true`)
+- `uv tool upgrade --all` - Upgrade uv tools (only with `upgrade: true`)
+
+#### Config options
+
+- `npm` (default `true`) - Report global npm packages
+- `mas` (default `true`) - Report Mac App Store apps
+- `gem` (default `true`) - Report gems of a user-installed Ruby
+- `uv` (default `true`) - Report uv tools
+- `upgrade` (default `false`) - Upgrade outdated packages during `maid clean`
+
+#### Usage
+
+```bash
+# Preview outdated counts
+maid clean --dry-run --modules packages
+
+# Upgrade (needs upgrade: true in ~/.maid.yml)
+maid clean --modules packages
+```
+
+#### Known limitations
+
+- Skips npm if `npm` isn't on PATH, and skips the App Store if `mas` isn't installed (`brew install mas`)
+- `npm update -g` updates to the version npm calls "wanted", which can trail "latest" for some packages
+- `mas` must be signed in to the App Store; some `mas` releases need sudo to upgrade, and a failed upgrade is reported as an error
+- Skips gems when `gem` on PATH is the system Ruby in `/usr/bin`: its gems are bundled defaults that need sudo to update. Gems of a Homebrew, rbenv, asdf or similar Ruby are reported
+- uv tools installed with an exact pin (`uv tool install tool==1.0`) are listed as outdated, but `uv tool upgrade --all` keeps the pin and leaves them as they are
+- pip, pipx and cargo are not covered: pip has no single global interpreter to check, pipx has no built-in outdated command, and cargo needs the separate `cargo-install-update` crate
 
 ---
 
@@ -710,6 +760,7 @@ Module               Category      Sudo?
 ----------------------------------------
 trash                dev           no
 homebrew             dev           no
+packages             dev           no
 docker               dev           no
 dev_caches           dev           no
 git                  dev           no

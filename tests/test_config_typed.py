@@ -12,6 +12,7 @@ from macos_maid.config import (
     LaunchAuditConfig,
     MaidConfig,
     NetworkConfig,
+    PackagesConfig,
     PrivacyConfig,
     SystemCacheConfig,
     SystemIntegrityConfig,
@@ -60,6 +61,7 @@ def test_dataclass_defaults_match_default_config():
     """Guard against drift between DEFAULT_CONFIG dict and dataclass defaults."""
     configs: list[tuple[str, type]] = [
         ("homebrew", HomebrewConfig),
+        ("packages", PackagesConfig),
         ("docker", DockerConfig),
         ("dev_caches", DevCachesConfig),
         ("git", GitConfig),
