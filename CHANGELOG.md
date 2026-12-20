@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `packages` module: reports outdated global npm packages (`npm outdated -g`) and Mac App Store apps (`mas outdated`), each only when the tool is installed. Optional `upgrade` runs `npm update -g` and `mas upgrade`; off by default.
+- `packages` module: reports outdated global npm packages (`npm outdated -g`), Mac App Store apps (`mas outdated`), gems (`gem outdated`) and uv tools (`uv tool list --outdated`), each only when the tool is installed. Gems of the system Ruby in `/usr/bin` are skipped. Optional `upgrade` runs `npm update -g`, `mas upgrade`, `gem update` and `uv tool upgrade --all`; off by default.
 
 ## [1.0.0] - 2026-04-12
 

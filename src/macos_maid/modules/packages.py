@@ -1,4 +1,4 @@
-"""Outdated package reporting for global npm packages and Mac App Store apps.
+"""Outdated package reporting for global npm, Mac App Store, RubyGems and uv tools.
 
 Reports outdated counts using each tool's own built-in command, so there is no
 extra dependency. Each source only runs when its tool is found on PATH.
@@ -7,17 +7,47 @@ extra dependency. Each source only runs when its tool is found on PATH.
 from __future__ import annotations
 
 import json
+import os
+import re
 import shutil
 import subprocess
 
 from macos_maid.modules.base import AuditResult, CleanResult, Module, ScanResult
 
+# Paths of the Ruby that ships with macOS. Its gems are bundled defaults that
+# need sudo to update, so they are not reported.
+_SYSTEM_RUBY_PREFIXES = ("/usr/bin/", "/System/")
+
+# ``gem outdated`` line, e.g. ``rake (12.3.3 < 13.4.2)``
+_GEM_OUTDATED_LINE = re.compile(r"^\S+ \(.+ < .+\)$")
+
+# ``uv tool list --outdated`` tool line, e.g. ``ruff v0.5.0 [latest: 0.9.1]``.
+# Each tool line is followed by ``- <executable>`` lines, which are not counted.
+_UV_OUTDATED_LINE = re.compile(r"^\S+ v\S+ \[latest: .+\]$")
+
+_NOUNS = {
+    "npm": ("global package", "global packages"),
+    "mas": ("App Store app", "App Store apps"),
+    "gem": ("gem", "gems"),
+    "uv": ("uv tool", "uv tools"),
+}
+
+_UPGRADE_COMMANDS = {
+    "npm": ("npm", "update", "-g"),
+    "mas": ("mas", "upgrade"),
+    "gem": ("gem", "update"),
+    "uv": ("uv", "tool", "upgrade", "--all"),
+}
+
 
 class PackagesModule(Module):
-    """Report and optionally upgrade outdated global npm packages and App Store apps.
+    """Report and optionally upgrade outdated packages outside Homebrew.
 
     - npm: ``npm outdated -g --json``, upgraded with ``npm update -g``
     - Mac App Store: ``mas outdated``, upgraded with ``mas upgrade``
+    - RubyGems: ``gem outdated``, upgraded with ``gem update`` (skipped for the
+      system Ruby in /usr/bin)
+    - uv tools: ``uv tool list --outdated``, upgraded with ``uv tool upgrade --all``
     """
 
     name = "packages"
@@ -28,6 +58,8 @@ class PackagesModule(Module):
         self,
         npm: bool = True,
         mas: bool = True,
+        gem: bool = True,
+        uv: bool = True,
         upgrade: bool = False,
     ) -> None:
         """Initialize the packages module.
@@ -35,15 +67,27 @@ class PackagesModule(Module):
         Args:
             npm: Report outdated global npm packages (default: True)
             mas: Report outdated Mac App Store apps (default: True)
+            gem: Report outdated gems of a user-installed Ruby (default: True)
+            uv: Report outdated uv tools (default: True)
             upgrade: Upgrade outdated packages on clean (default: False, installs new software)
         """
         self.npm = npm
         self.mas = mas
+        self.gem = gem
+        self.uv = uv
         self.upgrade = upgrade
 
     def _is_installed(self, tool: str) -> bool:
         """Check if a tool is on PATH."""
         return shutil.which(tool) is not None
+
+    def _is_system_gem(self) -> bool:
+        """Check if ``gem`` on PATH belongs to the Ruby that ships with macOS."""
+        path = shutil.which("gem")
+        if path is None:
+            return False
+        real = os.path.realpath(path)
+        return any(p.startswith(_SYSTEM_RUBY_PREFIXES) for p in (path, real))
 
     def _run(self, *args: str, timeout: int = 120) -> subprocess.CompletedProcess[str]:
         """Run a command without raising on a non-zero exit code."""
@@ -54,6 +98,16 @@ class PackagesModule(Module):
             check=False,
             timeout=timeout,
         )
+
+    def _count_matching_lines(self, pattern: re.Pattern[str], *command: str) -> int:
+        """Run a command and count stdout lines matching ``pattern``; 0 on failure."""
+        try:
+            result = self._run(*command)
+        except (OSError, subprocess.TimeoutExpired):
+            return 0
+        if result.returncode != 0:
+            return 0
+        return sum(1 for line in result.stdout.splitlines() if pattern.match(line.strip()))
 
     def _get_npm_outdated_count(self) -> int:
         """Count outdated global npm packages.
@@ -88,6 +142,14 @@ class PackagesModule(Module):
         lines = result.stdout.strip().splitlines()
         return sum(1 for line in lines if line.strip().split(" ", 1)[0].isdigit())
 
+    def _get_gem_outdated_count(self) -> int:
+        """Count outdated gems, one ``name (current < latest)`` line each."""
+        return self._count_matching_lines(_GEM_OUTDATED_LINE, "gem", "outdated")
+
+    def _get_uv_outdated_count(self) -> int:
+        """Count outdated uv tools, one ``name vX [latest: Y]`` line each."""
+        return self._count_matching_lines(_UV_OUTDATED_LINE, "uv", "tool", "list", "--outdated")
+
     def _sources(self) -> list[str]:
         """Return the enabled tools that are installed."""
         sources = []
@@ -95,12 +157,20 @@ class PackagesModule(Module):
             sources.append("npm")
         if self.mas and self._is_installed("mas"):
             sources.append("mas")
+        if self.gem and self._is_installed("gem") and not self._is_system_gem():
+            sources.append("gem")
+        if self.uv and self._is_installed("uv"):
+            sources.append("uv")
         return sources
 
     def _outdated_count(self, tool: str) -> int:
-        if tool == "npm":
-            return self._get_npm_outdated_count()
-        return self._get_mas_outdated_count()
+        counters = {
+            "npm": self._get_npm_outdated_count,
+            "mas": self._get_mas_outdated_count,
+            "gem": self._get_gem_outdated_count,
+            "uv": self._get_uv_outdated_count,
+        }
+        return counters[tool]()
 
     def scan(self) -> ScanResult:
         """Preview outdated package counts (dry-run)."""
@@ -108,10 +178,8 @@ class PackagesModule(Module):
         for tool in self._sources():
             count = self._outdated_count(tool)
             if count > 0:
-                if tool == "npm":
-                    noun = "global package" if count == 1 else "global packages"
-                else:
-                    noun = "App Store app" if count == 1 else "App Store apps"
+                singular, plural = _NOUNS[tool]
+                noun = singular if count == 1 else plural
                 items.append(f"{tool}: {count} outdated {noun}")
 
         return ScanResult(items=items, bytes_reclaimable=0, requires_sudo=False)
@@ -123,15 +191,11 @@ class PackagesModule(Module):
 
         items_cleaned = []
         errors = []
-        commands = {
-            "npm": ("npm", "update", "-g"),
-            "mas": ("mas", "upgrade"),
-        }
 
         for tool in self._sources():
             if self._outdated_count(tool) == 0:
                 continue
-            command = commands[tool]
+            command = _UPGRADE_COMMANDS[tool]
             try:
                 result = self._run(*command, timeout=600)
             except (OSError, subprocess.TimeoutExpired) as e:

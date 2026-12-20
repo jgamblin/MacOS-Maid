@@ -29,6 +29,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "enabled": True,
         "npm": True,
         "mas": True,
+        "gem": True,
+        "uv": True,
         "upgrade": False,
     },
     "docker": {
@@ -130,6 +132,8 @@ class PackagesConfig:
     enabled: bool = True
     npm: bool = True
     mas: bool = True
+    gem: bool = True
+    uv: bool = True
     upgrade: bool = False
 
 

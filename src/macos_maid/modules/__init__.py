@@ -57,6 +57,8 @@ def get_all_modules(config: MaidConfig | None = None) -> list[Module]:
             PackagesModule(
                 npm=cfg.packages.npm,
                 mas=cfg.packages.mas,
+                gem=cfg.packages.gem,
+                uv=cfg.packages.uv,
                 upgrade=cfg.packages.upgrade,
             )
         )
